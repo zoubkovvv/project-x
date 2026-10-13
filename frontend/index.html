@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RabbitMQ OpenSSL Bench</title><link rel="stylesheet" href="/styles.css">
+<header><small>RABBITMQ / KUBERNETES</small><h1>OpenSSL Bench</h1><p>Задачи, вычислительные узлы и результаты в одном месте.</p></header>
+<main><section><form id="run">
+<label>Алгоритм<select id="algorithm"><option>aes-256-gcm</option><option>aes-128-gcm</option><option>aes-128-cbc</option><option>aes-256-cbc</option><option>sha256</option><option>sha512</option><option>rsa2048</option><option>rsa4096</option><option>ecdsap256</option></select></label>
+<label>Seconds / измерение<select id="seconds"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label>
+<label>Процессы<select id="multi"><option>1</option><option>2</option><option>4</option></select></label>
+<button>Run benchmark</button></form>
+<div class="actions"><button id="set">Run benchmark set</button><button id="hundred">Run 100 jobs</button><button id="fail">Test retry / DLQ</button></div>
+<p id="message" role="status" aria-live="polite"></p></section>
+<section><div class="status-layout"><div class="status-panel"><h2>Состояние задач</h2><div id="stats" class="stats" role="group" aria-label="Фильтр состояния задач"></div></div><div class="worker-panel"><h2>Распределение по worker</h2><table class="worker-table"><thead><tr><th>Worker</th><th>Jobs</th></tr></thead><tbody id="workers"></tbody></table></div></div></section>
+<section><h2>Результаты</h2><div class="scroll"><table><thead><tr><th>Задача</th><th>Benchmark</th><th>Состояние</th><th>Worker / node</th><th>Результат</th></tr></thead><tbody id="jobs"></tbody></table></div><p id="empty">Задач с выбранным статусом пока нет.</p></section></main><script type="module" src="/app.js"></script></html>

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rabbitmq-openssl-bench"
+version = "0.1.0"
+description = "RabbitMQ/OpenSSL benchmark demonstration stand"
+requires-python = ">=3.12"
+dependencies = [
+  "aio-pika>=9.5,<10",
+  "fastapi>=0.115,<1",
+  "prometheus-client>=0.21,<1",
+  "pydantic>=2.10,<3",
+  "uvicorn>=0.32,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx>=0.28,<1",
+  "pytest>=8.3,<9",
+  "pytest-asyncio>=0.24,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["shared", "backend", "worker"]
+asyncio_mode = "auto"
+markers = ["smoke: requires Docker Compose"]
+
+[tool.setuptools.packages.find]
+where = ["shared", "backend", "worker"]
+include = ["bench_shared*", "bench_backend*", "bench_worker*"]

@@ -1,93 +1,128 @@
-# project-x
+# RabbitMQ OpenSSL Bench
 
+Небольшой стенд для проверки RabbitMQ publish/consume, распределения задач,
+manual ACK, retry/DLQ и восстановления после отказов. UI показывает результаты
+OpenSSL, worker/pod/node и состояния задач.
 
+## Architecture
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/sysop13/project-x.git
-git branch -M main
-git push -uf origin main
+```text
+Browser → nginx → FastAPI → jobs.execute (quorum) → workers → openssl speed
+                    ↑                                |
+                    └──── jobs.events (Stream) ←─────┘
+                              |
+                      replay → in-memory view
 ```
 
-## Integrate with your tools
+В Kubernetes RabbitMQ уже должен существовать. Приложение само объявляет durable
+exchanges, quorum queues `jobs.execute` / `jobs.dead` и Stream `jobs.events`.
+RabbitMQ Streams доступны через AMQP 0.9.1: отдельный Stream protocol порт не нужен.
+Backend один; worker масштабируются. SQLite, Redis, PostgreSQL не используются.
 
-* [Set up project integrations](https://gitlab.com/sysop13/project-x/-/settings/integrations)
+## Local run
 
-## Collaborate with your team
+Требуются Docker Engine + Compose plugin. Из корня проекта:
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+cp .env.example .env
+openssl rand -hex 24
+# Впишите результат в RABBITMQ_PASSWORD в .env.
+docker compose up --build -d --scale worker=3
+docker compose ps
+```
 
-## Test and Deploy
+UI: http://localhost:8088, RabbitMQ Management: http://localhost:15672
+(учётные данные из .env). Порты привязаны к loopback.
+Не коммитьте .env. Образы приложений работают не от root.
 
-Use the built-in continuous integration in GitLab.
+```bash
+docker compose logs -f backend worker
+docker compose down
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+Обычный `down` сохраняет volume RabbitMQ и историю. Не удаляйте volume, если история нужна.
 
-***
+## Configuration
 
-# Editing this README
+| Environment | Назначение | Default |
+|---|---|---|
+| AMQP_URL | Полный amqp/amqps URL, приоритет над отдельными полями | не задан |
+| RABBITMQ_HOST | Broker Service/DNS | rabbitmq |
+| RABBITMQ_PORT | AMQP port | 5672 |
+| RABBITMQ_USER, RABBITMQ_PASSWORD | Обязательны без AMQP_URL | нет |
+| RABBITMQ_VHOST | Virtual host | / |
+| MAX_RETRIES | Дополнительные попытки после первой | 3 |
+| EVENT_RETENTION | Retention Stream по времени | 7D |
+| EVENT_MAX_BYTES | Retention Stream по объёму | 1073741824 |
+| POD_NAME, NODE_NAME | Downward API | вне Kubernetes отсутствуют |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Все участники используют одну конфигурацию топологии. Retention удаляет старые
+сегменты, а не отдельные job. Для существующих ресурсов параметры задавайте
+согласованно; несовместимые изменения типа очереди требуют миграции.
 
-## Suggestions for a good README
+## API
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```bash
+curl -X POST http://localhost:8088/api/jobs \
+  -H 'Content-Type: application/json' \
+  -d '{"algorithm":"aes-256-gcm","seconds":1,"multi":1}'
+curl -X POST http://localhost:8088/api/jobs/batch \
+  -H 'Content-Type: application/json' -d '{"mode":"benchmark_set"}'
+curl -X POST http://localhost:8088/api/jobs/batch \
+  -H 'Content-Type: application/json' -d '{"mode":"random_100"}'
+curl http://localhost:8088/api/jobs
+curl http://localhost:8088/api/stats
+```
 
-## Name
-Choose a self-explaining name for your project.
+`GET /api/jobs/{job_id}` возвращает состояние и raw stdout/stderr.
+Алгоритмы: aes-128-cbc, aes-256-cbc, aes-128-gcm, aes-256-gcm,
+sha256, sha512, rsa2048, rsa4096, ecdsap256.
+Seconds: 1/3/5/10/20; multi: 1/2/4. Запуск только массивом аргументов без shell.
+Для GCM используется `-evp`. Seconds — время каждого измерения, не всей задачи:
+symmetric/hash выполняют несколько размеров блоков. Неизвестный формат при
+exit code 0 сохраняется как done с raw output и null parsed_result.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Retry and DLQ
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Доставка at-least-once. Worker публикует processing, запускает benchmark,
+подтверждает запись done и только затем ACK. При ошибке публикует queued и
+заменяющую команду с attempt+1; после подтверждений ACK исходной доставки.
+После четвёртой неудачной попытки записывает failed и публикует команду с причиной
+в jobs.dead. Невалидная команда отклоняется без requeue и маршрутизируется DLX.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Общей транзакции очереди и Stream нет. Crash между publish и ACK может вызвать
+повторное выполнение. Повторный event_id игнорируется, более поздняя попытка
+приоритетнее; в той же попытке состояние не регрессирует, первое терминальное
+событие сохраняется. Это не exactly-once и не механизм блокировки дубликатов.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Backend сначала подтверждает команду, затем queued. При сбое второго publish
+HTTP может вернуть 503, хотя команда уже принята. Перед повторным нажатием
+проверьте список задач. Worker processing/done содержит параметры для восстановления.
+Batch может быть принят частично при обрыве связи.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## Metrics
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Backend: :8000/metrics, worker: :8001/metrics. Chart добавляет scrape annotations.
+Есть /health и /ready; readiness backend требует replay до контрольной записи,
+worker — активного consumer. Liveness не зависит от временной недоступности брокера.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Метрики: jobs_created_total, jobs_completed_total, jobs_failed_total,
+rabbitmq_publish_errors_total, worker_jobs_processed_total,
+worker_job_failures_total, worker_reconnects_total, job_processing_seconds.
+Worker throughput/runtime имеют label algorithm; pod/node можно добавить при
+scrape через Kubernetes discovery. job_id не используется. Счётчики сбрасываются
+при рестарте; статистика UI строится из проекции истории.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+## Limitations
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- Demo без authentication/rate limits; предназначен для доверенной тестовой сети.
+- Один backend. Проекция в RAM ограничена 5000 задачами и 50000 event IDs;
+  статистика UI относится к этой выборке. Replay читает весь удержанный Stream.
+- Stream retention не предоставляет SQL/key-value запросов и не гарантирует
+  сохранение всей истории каждой job. После restart доступна только удержанная часть.
+- Нет общей транзакции или дедупликации вычислений: дубликаты команд допустимы.
+  Счётчик application retry не считает abrupt crash/requeue одной доставки.
+- Продолжительная недоступность Stream останавливает обработку и readiness.
+- Результаты зависят от CPU модели/частоты, throttling, virtualization,
+  noisy neighbours, OpenSSL версии и multi. Сравнивайте при одинаковых условиях.
