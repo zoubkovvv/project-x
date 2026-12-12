@@ -87,4 +87,4 @@ help:
 	@echo "  make clean     - Удалить собранные образы из локального Docker"
 	@echo "  make help      - Показать это сообщение"
 	@echo ""
-	@echo "💡 Вы можете переопределить тег: make push TAG=v1.2.3"
+	@echo "Вы можете переопределить тег: make push TAG=v1.2.3"
