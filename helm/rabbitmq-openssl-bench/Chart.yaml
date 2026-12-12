@@ -1,0 +1,10 @@
+apiVersion: v2
+appVersion: "0.0.1"
+version: 0.1.0
+name: app
+description: A Helm chart rabbitmq-openssl-bench for Kubernetes
+type: application
+maintainers:
+  - email: gamayun@inbox.ru
+    name: Viktor Zoubkov
+home: https://github.com/zoubkovvv

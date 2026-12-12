@@ -1,0 +1,18 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "app.fullname" . }}-frontend-svc
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  type: {{ .Values.application.frontend.service.type }}
+  ports:
+    - port: {{ .Values.application.frontend.service.port }}
+      targetPort: {{ .Values.application.frontend.service.targetPort }}
+      name: {{ .Values.application.frontend.service.name }}
+      protocol: {{ .Values.application.frontend.service.protocol }}
+  selector:
+    {{- include "app.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend

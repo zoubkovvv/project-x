@@ -1,0 +1,55 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "app.fullname" . }}-backend
+  labels: 
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.application.backend.replicaCount }}
+  revisionHistoryLimit: {{ .Values.application.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      annotations:
+        {{- include "app.allAnnotations" . | nindent 8 }}
+        {{- with .Values.application.podAnnotations }}
+        {{- toYaml . nindent 8 }}
+        {{- end }}
+      labels: 
+        {{- include "app.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+    spec:
+      {{- with .Values.application.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "app.fullname" . }}-backend
+          image: "{{ .Values.application.backend.image.repository }}:{{ .Values.application.backend.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.application.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "app.fullname" . }}-app-config    
+            - secretRef:
+                name: {{ include "app.fullname" . }}-app-secret
+          {{- with .Values.application.backend.port }}
+          ports:
+            - containerPort: {{ .Values.application.backend.service.port }}
+              name: {{ .Values.application.backend.service.name }}
+              protocol: {{ .Values.application.backend.service.protocol }}
+          {{- end }}
+          {{- with .Values.application.backend.resources }}
+          resources:
+            {{- toYaml .| nindent 12 }}
+          {{- end }}
+          {{- with .Values.application.backend.probes }}
+          livenessProbe:
+            {{- toYaml .livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .readinessProbe | nindent 12 }}
+          {{- end }}

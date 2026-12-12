@@ -1,0 +1,58 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "app.fullname" . }}-frontend
+  labels: 
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: {{ .Values.application.frontend.replicaCount }}
+  revisionHistoryLimit: {{ .Values.application.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      annotations:
+        {{- include "app.allAnnotations" . | nindent 8 }}
+        {{- with .Values.application.podAnnotations }}
+        {{- toYaml . nindent 8 }}
+        {{- end }}
+      labels: 
+        {{- include "app.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: frontend
+    spec:
+      {{- with .Values.application.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "app.fullname" . }}-frontend
+          image: "{{ .Values.application.frontend.image.repository }}:{{ .Values.application.frontend.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.application.image.pullPolicy }}
+          {{- with .Values.application.frontend.port }}
+          ports:
+            - containerPort: {{ .Values.application.frontend.service.port }}
+              name: {{ .Values.application.frontend.service.name }}
+              protocol: {{ .Values.application.frontend.service.protocol }}
+          {{- end }}
+          {{- with .Values.application.frontend.resources }}
+          resources:
+            {{- toYaml .| nindent 12 }}
+          {{- end }}
+          {{- with .Values.application.frontend.probes }}
+          livenessProbe:
+            {{- toYaml .livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .readinessProbe | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: {{ include "app.fullname" . }}-nginx-conf

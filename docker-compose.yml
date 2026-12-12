@@ -53,4 +53,3 @@ services:
       backend: {condition: service_healthy}
 volumes:
   rabbitmq-data:
-
