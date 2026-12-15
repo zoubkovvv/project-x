@@ -55,7 +55,7 @@ application:
         memory: 512Mi
 
   worker:
-    replicaCount: 1
+    replicaCount: 3
     image:
       repository: docker.io/zoubkovvv/rabbitmq-openssl-bench-worker
       tag: ""
