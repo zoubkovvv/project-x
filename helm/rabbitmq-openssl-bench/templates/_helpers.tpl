@@ -41,16 +41,12 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 {{- end }}
 
-{{- define "app.dateAnnotations" -}}
-deploy.timestamp: "{{ now | date "2006-01-02T15:04:05Z07:00" }}"
-{{- end -}}
-
 {{- define "app.checksumAnnotations" -}}
 checksum/configmap-env: {{ include (print $.Template.BasePath "/configmap-env.yaml") . | sha256sum }}
 checksum/configmap-nginx: {{ include (print $.Template.BasePath "/configmap-nginx-conf.yaml") . | sha256sum }}
+checksum/secret-app: {{ include (print $.Template.BasePath "/secret-app.yaml") . | sha256sum }}
 {{- end -}}
 
 {{- define "app.allAnnotations" -}}
-{{ include "app.dateAnnotations" . }}
 {{ include "app.checksumAnnotations" . }}
 {{- end -}}

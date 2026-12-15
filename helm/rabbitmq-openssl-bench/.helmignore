@@ -21,3 +21,12 @@
 .idea/
 *.tmproj
 .vscode/
+.worktrees
+.venv
+__pycache__
+.pytest_cache
+*.egg-info
+docs
+.env
+.env.dev
+.env.*

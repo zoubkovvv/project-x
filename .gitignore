@@ -5,3 +5,6 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .env
+.env.dev
+.env.*
+!.env.example

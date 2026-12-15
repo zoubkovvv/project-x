@@ -1,9 +1,11 @@
 .git
 .worktrees
 .venv
-.env
 __pycache__
 .pytest_cache
 *.egg-info
 docs
-
+.env
+.env.dev
+.env.*
+!.env.example

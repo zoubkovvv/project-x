@@ -3,7 +3,7 @@ application:
   revisionHistoryLimit: 3
 
   image:
-    pullPolicy: Always
+    pullPolicy: IfNotPresent
   imagePullSecrets: []
 
   env:
@@ -41,18 +41,18 @@ application:
         periodSeconds: 15
       livenessProbe:
         httpGet:
-          path: /ready
+          path: /health
           port: 8000
         initialDelaySeconds: 5
         periodSeconds: 15
         timeoutSeconds: 5
     resources:
       requests:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 500m
+        memory: 512Mi
       limits:
-        cpu: 200m
-        memory: 256Mi
+        cpu: 500m
+        memory: 512Mi
 
   worker:
     replicaCount: 1
@@ -68,18 +68,18 @@ application:
         periodSeconds: 15
       livenessProbe:
         httpGet:
-          path: /ready
+          path: /health
           port: 8001
         initialDelaySeconds: 5
         periodSeconds: 15
         timeoutSeconds: 5
     resources:
       requests:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 1
+        memory: 512Mi
       limits:
-        cpu: 200m
-        memory: 256Mi
+        cpu: 1
+        memory: 512Mi
 
   frontend:
     replicaCount: 1
@@ -101,15 +101,15 @@ application:
         periodSeconds: 15
       livenessProbe:
         httpGet:
-          path: /ready
+          path: /health
           port: 8080
         initialDelaySeconds: 5
         periodSeconds: 15
         timeoutSeconds: 5
     resources:
       requests:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 200m
+        memory: 256Mi
       limits:
         cpu: 200m
         memory: 256Mi

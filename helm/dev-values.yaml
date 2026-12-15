@@ -1,4 +1,10 @@
-fullnameOverride: "rabbitmq-openssl-bench"
+application:
+  env:
+    RABBITMQ_HOST: my-rabbitmq.rabbitmq.svc.cluster.local.
+    RABBITMQ_VHOST: /dev
+    MAX_RETRIES: "3"
+    EVENT_RETENTION: 7D
+    EVENT_MAX_BYTES: "1073741824"
 
 ingress:
   enabled: true
@@ -6,7 +12,7 @@ ingress:
   annotations:
     certmanager.k8s.io/cluster-issuer: monitoring-issuer
   hosts:
-    - host: bench.home.lan
+    - host: dev.bench.home.lan
       paths:
         - path: /
           pathType: Prefix

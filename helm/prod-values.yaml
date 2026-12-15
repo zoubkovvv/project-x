@@ -1,0 +1,22 @@
+application:
+  env:
+    RABBITMQ_HOST: my-rabbitmq.rabbitmq.svc.cluster.local.
+    RABBITMQ_VHOST: /
+    MAX_RETRIES: "3"
+    EVENT_RETENTION: 7D
+    EVENT_MAX_BYTES: "1073741824"
+
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    certmanager.k8s.io/cluster-issuer: monitoring-issuer
+  hosts:
+    - host: bench.home.lan
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+    # - hosts:
+    #   - rabbitmq-openssl-bench.home.lan
+    #   secretName: rabbitmq-openssl-bench-tls
